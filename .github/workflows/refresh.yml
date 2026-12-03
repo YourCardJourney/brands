@@ -46,6 +46,8 @@ jobs:
         # a push is a page change - publish it as is, no fresh read
         if: github.event_name != 'push'
         continue-on-error: true
+        env:
+          FK_COOKIE: ${{ secrets.FK_COOKIE }}
         run: python tools/scrape.py
       - name: Commit prices
         run: |

@@ -31,6 +31,11 @@ UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/130.0 Safari/537.36")
 STATE = "window.__INITIAL_STATE__ = "
 
+# Signed-in Flipkart cookie (Actions secret FK_COOKIE). Some bank offers, e.g.
+# HDFC Rs 1,810 vs Rs 980 logged out, only show to a signed-in account.
+# Empty = read logged out as before. Fed to curl on stdin, never on argv.
+COOKIE = os.environ.get("FK_COOKIE", "").strip()
+
 # Bank pills Flipkart shows, folded to one short name each. "Multiple Banks"
 # is not a card anyone holds, so it is dropped.
 BANKS = {"HDFC": "HDFC", "ICICI": "ICICI", "SBI": "SBI", "Axis": "Axis",
@@ -73,8 +78,12 @@ def fetch(url):
     for attempt in range(3):
         if late(PAGES_MIN):
             return ""
-        p = subprocess.run(["curl", "-s", "--compressed", "-m", "40", "-A", UA,
-                            "-H", "Accept-Language: en-IN,en;q=0.9", url], capture_output=True)
+        cmd = ["curl", "-s", "--compressed", "-m", "40", "-A", UA,
+               "-H", "Accept-Language: en-IN,en;q=0.9", url]
+        if COOKIE:
+            cmd[-1:-1] = ["-H", "@-"]
+        p = subprocess.run(cmd, capture_output=True,
+                           input=("Cookie: " + COOKIE + "\n").encode() if COOKIE else None)
         html = p.stdout.decode("utf-8", "ignore")
         if STATE in html:
             return html
