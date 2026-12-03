@@ -35,6 +35,9 @@ STATE = "window.__INITIAL_STATE__ = "
 # HDFC Rs 1,810 vs Rs 980 logged out, only show to a signed-in account.
 # Empty = read logged out as before. Fed to curl on stdin, never on argv.
 COOKIE = os.environ.get("FK_COOKIE", "").strip()
+if not COOKIE and os.path.exists(os.path.join(ROOT, ".fk_cookie")):
+    # Local signed-in read: brands/.fk_cookie (gitignored), one line.
+    COOKIE = open(os.path.join(ROOT, ".fk_cookie"), encoding="utf-8").read().strip()
 
 # Bank pills Flipkart shows, folded to one short name each. "Multiple Banks"
 # is not a card anyone holds, so it is dropped.

@@ -1,2 +1,5 @@
 __pycache__/
 *.pyc
+
+# signed-in Flipkart cookie for local reads
+.fk_cookie
