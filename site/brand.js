@@ -149,6 +149,7 @@
         '<div class="price"><span class="now">' + inr(pay(p)) + "</span>" + (p.mrp > pay(p) ? "<s>" + inr(p.mrp) + "</s>" : "") + "</div>" +
         '<div class="scx"><span class="coin">SC</span>+ SuperCoins 3x–10x: ' + inr(Math.max(0, pay(p) - SC_HI)) + "–" + inr(Math.max(0, pay(p) - SC_LO)) + "</div>" +
         member(p) +
+        (p.east && p.stock ? '<div class="east">Delivers to East India only</div>' : "") +
         '<div class="mathcol">' + bar(p) + '<div class="steps">' + steps(p) + "</div></div>" +
         '<a class="buy" href="' + esc(p.url) + '" target="_blank" rel="noopener sponsored">Buy ' + ARROW + "</a>" +
       "</div></article>";

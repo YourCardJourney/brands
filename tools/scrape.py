@@ -54,6 +54,12 @@ BANKS = {"HDFC": "HDFC", "ICICI": "ICICI", "SBI": "SBI", "Axis": "Axis",
 PINS = {"Hyderabad": "500081", "Bangalore": "560001", "Delhi": "110001",
         "Mumbai": "400001", "Chennai": "600001"}
 MIN_CITIES = 2
+# "Delivers to East India only" note: reaches one of EAST, and none of the PINS
+# or REST. These stay on the board whatever MIN_CITIES says (user, 1-Jan-2027).
+EAST = {"Kolkata": "700001", "Patna": "800001", "Varanasi": "221001",
+        "Bhubaneswar": "751001", "Guwahati": "781001"}
+REST = {"Pune": "411001", "Ahmedabad": "380001", "Jaipur": "302001",
+        "Lucknow": "226001", "Kochi": "682001", "Bhopal": "462001"}
 SVC = "https://2.rome.api.flipkart.com/api/3/product/serviceability"
 
 # Offer kinds the parser understands. Anything else on a page (a SuperCoin
@@ -157,7 +163,7 @@ def parse(html):
             "low": low, "stock": stock, "img": img, "full": bool(nep) or not stock, "soldout": soldout}
 
 
-def serviceable(pids):
+def serviceable(pids, pins=PINS, need=MIN_CITIES):
     """{pid: True/False} - delivers to MIN_CITIES of the PINS. A pid whose check
     failed is left out, and the caller keeps it (never blank the board)."""
     def one(args):
@@ -180,12 +186,20 @@ def serviceable(pids):
 
     batches = [pids[i:i + 20] for i in range(0, len(pids), 20)]
     with ThreadPoolExecutor(8) as ex:
-        res = list(ex.map(one, [(b, pin) for b in batches for pin in PINS.values()]))
+        res = list(ex.map(one, [(b, pin) for b in batches for pin in pins.values()]))
     seen = {}
     for d in res:
         for x, v in d.items():
             seen.setdefault(x, []).append(v)
-    return {x: sum(v) >= MIN_CITIES for x, v in seen.items() if len(v) == len(PINS)}
+    return {x: sum(v) >= need for x, v in seen.items() if len(v) == len(pins)}
+
+
+def east_only(pids):
+    """pids that reach East India and nowhere else we check."""
+    pids = list(dict.fromkeys(pids))  # duplicate listings share a pid
+    away = serviceable(pids, {**PINS, **REST}, 1)
+    east = serviceable([x for x in pids if away.get(x) is False], EAST, 1)
+    return {x for x, v in east.items() if v}
 
 
 # ---- name parsing (the catalogue names are Flipkart titles) ----
@@ -287,6 +301,7 @@ def refresh(slug):
                 r = reads[i] = {"soldout": True}
 
     ship = serviceable([r["pid"] for r in reads if r and r.get("stock") and r.get("pid")])
+    east = east_only([r["pid"] for r in reads if r and r.get("stock") and r.get("pid")])
     items, fresh, nodel = [], 0, 0
     now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     for p, r in zip(cat["products"], reads):
@@ -299,13 +314,15 @@ def refresh(slug):
             r = {k: prev[k] for k in ("mrp", "listed", "coupon", "banks", "low", "img")}
             r.update(stock=False, seen=now)
         elif r and r["listed"]:
-            if r["stock"] and ship.get(r["pid"]) is False:
+            if r["stock"] and ship.get(r["pid"]) is False and r["pid"] not in east:
                 nodel += 1  # in stock, but ships to fewer than MIN_CITIES metros
                 continue
             fresh += 1
             r["seen"] = now
+            if r["pid"] in east:
+                r["east"] = True
         elif prev:
-            r = {k: prev[k] for k in ("mrp", "listed", "coupon", "banks", "low", "stock", "img", "seen")}
+            r = {k: prev[k] for k in ("mrp", "listed", "coupon", "banks", "low", "stock", "img", "seen", "east") if k in prev}
         else:
             continue
         r.pop("pid", None)
