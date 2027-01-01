@@ -8,7 +8,7 @@
   var OFF_STEPS = [40, 50, 60, 70];
   var TYPE_ORDER = ["Cabin", "Check-in", "Sets", "Backpacks", "Totes & bags", "Messengers", "Wallets", "Travel kits"];
 
-  var items = [], cards = [];
+  var items = [], cards = [], black = {};
   var state = {
     card: "", types: [], sizes: [],
     off: null, offMode: "ge", top: 0, one: false, stock: true, sort: BR.load("sort", "save"), view: BR.load("view", "tiles")
@@ -126,6 +126,16 @@
   }
   var ARROW = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M9 7h8v8"/></svg>';
 
+  // Flipkart BLACK members see a lower price than the public page. black.json is
+  // a signed-in read; a line shows only while the listed price is still the one
+  // that read saw, so an old member price never sits next to a new price.
+  function member(p) {
+    var b = black[p.id];
+    if (!b || !p.stock || b.listed !== p.listed || b.buy >= p.low) return "";
+    return '<div class="blk"><span class="blk-tag">BLACK</span><b>' + inr(b.buy) + "</b> with " + esc(b.card) +
+      " · " + Math.round((p.mrp - b.buy) / p.mrp * 100) + "% off</div>";
+  }
+
   function card(p, i) {
     var meta = [p.colour, p.size].filter(Boolean).map(esc).join(" · ");
     return '<article class="card' + (p.stock ? "" : " out") + '" style="animation-delay:' + Math.min(i, 12) * 22 + 'ms">' +
@@ -138,6 +148,7 @@
         '<div class="meta">' + (meta || "&nbsp;") + "</div></div>" +
         '<div class="price"><span class="now">' + inr(pay(p)) + "</span>" + (p.mrp > pay(p) ? "<s>" + inr(p.mrp) + "</s>" : "") + "</div>" +
         '<div class="scx"><span class="coin">SC</span>+ SuperCoins 3x–10x: ' + inr(Math.max(0, pay(p) - SC_HI)) + "–" + inr(Math.max(0, pay(p) - SC_LO)) + "</div>" +
+        member(p) +
         '<div class="mathcol">' + bar(p) + '<div class="steps">' + steps(p) + "</div></div>" +
         '<a class="buy" href="' + esc(p.url) + '" target="_blank" rel="noopener sponsored">Buy ' + ARROW + "</a>" +
       "</div></article>";
@@ -223,6 +234,8 @@
     $("brandName").textContent = (d.brand || SLUG).toUpperCase();
     $("footMeta").innerHTML = '<span class="fresh-dot"></span>Prices read from ' + esc(d.store || "Flipkart") + " " + BR.ago(d.updated);
     renderCards(); bind(); renderChips(); render();
+    fetch("black.json", { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : {}; })
+      .then(function (b) { black = b.items || {}; render(); }).catch(function () {});
   }).catch(function () {
     $("empty").hidden = false;
     $("empty").innerHTML = "<b>Couldn't load the deals.</b> Refresh to try again.";
